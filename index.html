@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <script>
 const FB_CFG = {apiKey:"AIzaSyDgR7_yy8vwORgM1aJcDNU9tkyGfvSDsEk",authDomain:"vittoria-haccp.firebaseapp.com",projectId:"vittoria-haccp",storageBucket:"vittoria-haccp.firebasestorage.app",messagingSenderId:"122368607372",appId:"1:122368607372:web:3b4b70f515ee5eae9367a9"};
-const APPV = "versione 06/12 ore 11:00";
+const APPV = "versione 07/12 ore 21:00";
 const AI_FAST = [{m:"gemini-3.5-flash-lite"}, {m:"gemini-3.8-flash"}, {m:"gemini-3.1-flash-lite"}];
 const AI_SMART = [{m:"gemini-3.5-flash-lite"}, {m:"gemini-3.8-flash"}, {m:"gemini-3.6-flash"}];
 async function shrinkImg(blob, max){
@@ -80,7 +80,7 @@ const aiSample = {
 
 // ---- Cloud (Firestore) ----
 const TDEV = [["z1","Freezer cucina"],["z2","Freezer magazzino"]];
-const SYNC_KEYS = ["haccp-trac-v1","haccp-temp-v1","haccp-abb-v1","haccp-pul-v1","haccp-nc-v1","haccp-mag-v1","haccp-magp-v1","haccp-fc-v1","haccp-ric-v1","haccp-chk-v1","haccp-mprez-v1","haccp-forn-v1","haccp-prep-v1","haccp-scad-v1","haccp-closed-v1","haccp-closedx-v1","haccp-openx-v1","haccp-turni-v1","haccp-bkp-v1","haccp-carta-v1","haccp-pren-v1","haccp-rub-v1","haccp-prenlim-v1","haccp-ev-v1","haccp-lista-v1"];
+const SYNC_KEYS = ["haccp-trac-v1","haccp-temp-v1","haccp-abb-v1","haccp-pul-v1","haccp-nc-v1","haccp-mag-v1","haccp-magp-v1","haccp-fc-v1","haccp-ric-v1","haccp-chk-v1","haccp-mprez-v1","haccp-forn-v1","haccp-prep-v1","haccp-scad-v1","haccp-closed-v1","haccp-closedx-v1","haccp-openx-v1","haccp-turni-v1","haccp-orsto-v1","haccp-bkp-v1","haccp-carta-v1","haccp-pren-v1","haccp-rub-v1","haccp-prenlim-v1","haccp-ev-v1","haccp-lista-v1"];
 const MERGE_KEYS = ["haccp-pren-v1", "haccp-rub-v1", "haccp-ev-v1", "haccp-lista-v1"];
 const mergeById = (a, b) => { const m = new Map(); [...a, ...b].forEach(x => { if (!x || !x.id) return; const o = m.get(x.id); if (!o || (x.u || 0) > (o.u || 0) || ((x.u || 0) === (o.u || 0) && JSON.stringify(x) > JSON.stringify(o))) m.set(x.id, x); }); return [...m.values()].sort((p, q) => p.id < q.id ? -1 : p.id > q.id ? 1 : 0); };
 const rawSet = Storage.prototype.setItem;
@@ -642,6 +642,29 @@ textarea{display:block;width:100%;margin-top:4px;padding:12px;font:inherit;font-
 </main>
 
 <script>
+// Storico degli orari di apertura: ogni modifica vale solo da quel giorno in avanti
+(function(){
+const KH = "haccp-orsto-v1";
+const jd = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch(e){ return d; } };
+const todayS = () => { const n = new Date(); return n.getFullYear() + "-" + String(n.getMonth() + 1).padStart(2, "0") + "-" + String(n.getDate()).padStart(2, "0"); };
+const hist = () => { const v = jd(KH, null); return Array.isArray(v) && v.length ? v : null; };
+const cur = () => { const c = jd("haccp-closed-v1", [2]); return {closed: Array.isArray(c) ? c.slice() : [2], turni: jd("haccp-turni-v1", {}) || {}}; };
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+function commit(from){
+  let h = hist(); const c = cur(); from = from || todayS();
+  if (!h){ h = [{from: "0000-00-00", closed: [2], turni: {0: ["Pranzo"]}}]; if (from > "2026-12-06") h.push({from: "2026-12-06", closed: c.closed, turni: c.turni}); }
+  h = h.filter(e => e.from !== from || e.from === "0000-00-00");
+  const prev = h.filter(e => e.from < from).sort((a, b) => a.from < b.from ? -1 : 1).pop();
+  if (!(prev && same(prev.closed, c.closed) && same(prev.turni, c.turni))) h.push({from, closed: c.closed, turni: c.turni});
+  h.sort((a, b) => a.from < b.from ? -1 : a.from > b.from ? 1 : 0);
+  try { localStorage.setItem(KH, JSON.stringify(h)); } catch(e){}
+}
+function at(d){ const h = hist(); if (!h) return null; let r = null; h.forEach(e => { if (e.from <= d && (!r || e.from >= r.from)) r = e; }); return r; }
+window.orSto = {at, commit};
+if (!hist()) commit("2026-12-06");
+})();
+</script>
+<script>
 const $ = id => document.getElementById(id);
 const KEY = "haccp-trac-v1", OPKEY = "haccp-op";
 let sample = null, entries = [];
@@ -795,7 +818,7 @@ let abb = load(AKEY, []), tipo = "Positivo";
 const ymd = t => { const d = new Date(t); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
 const dmy = s => s.split("-").reverse().join("/");
 const CLOSED = load("haccp-closed-v1", [2]), XCL = load("haccp-closedx-v1", []), OPN = load("haccp-openx-v1", []);
-const isClosed = s => !OPN.includes(s) && (CLOSED.includes(new Date(s + "T12:00:00").getDay()) || XCL.includes(s));
+const isClosed = s => { const e = window.orSto && window.orSto.at(s), cl = e ? e.closed : CLOSED; return !OPN.includes(s) && (cl.includes(new Date(s + "T12:00:00").getDay()) || XCL.includes(s)); };
 function unlockDay(s){ if (!OPN.includes(s)){ OPN.push(s); save("haccp-openx-v1", OPN); } }
 const SCK = "haccp-scad-v1", p2 = n => String(n).padStart(2, "0");
 let pendingAbb = null;
@@ -1336,7 +1359,7 @@ function renderCal(){
   const wd = $("clWd"); wd.textContent = "";
   [["Lun", 1], ["Mar", 2], ["Mer", 3], ["Gio", 4], ["Ven", 5], ["Sab", 6], ["Dom", 0]].forEach(([nm, n]) => {
     const b = document.createElement("button"); b.type = "button"; b.textContent = nm; b.style.minHeight = "48px"; b.setAttribute("aria-pressed", CLOSED.includes(n));
-    b.onclick = () => { const i = CLOSED.indexOf(n); if (i >= 0) CLOSED.splice(i, 1); else CLOSED.push(n); save("haccp-closed-v1", CLOSED); refreshAll(); };
+    b.onclick = () => { const i = CLOSED.indexOf(n); if (i >= 0) CLOSED.splice(i, 1); else CLOSED.push(n); save("haccp-closed-v1", CLOSED); if (window.orSto) window.orSto.commit(); refreshAll(); };
     wd.append(b);
   });
   const box = $("clList"); box.textContent = "";
@@ -2895,8 +2918,9 @@ const prTxt = (m, pe) => { const q = ppOf(m, pe); if (!(q > 0)) return ""; retur
 const active = d => live().filter(b => b.d === d && b.st !== "ann" && !isPrev(b));
 const total = (d, skip, tn) => active(d).filter(b => b.id !== skip && (!tn || tOf(b) === tn)).reduce((a, b) => a + (Number(b.p) || 0), 0);
 const KT = "haccp-turni-v1", TDEF = {0: ["Pranzo", "Cena"]}, TR = {Pranzo: [12 * 60, 15 * 60], Cena: [19 * 60, 23 * 60 + 30]};
-const closedDays = () => { const v = rd("haccp-closed-v1", [2]); return Array.isArray(v) ? v : [2]; };
-const turni = d => { const w = parse(d).getDay(); if (closedDays().includes(w)) return []; const m = (rd(KT, {}) || {})[w]; return Array.isArray(m) && m.length ? m : (TDEF[w] || ["Cena"]); };
+const closedDays = d => { const e = d && window.orSto && window.orSto.at(d); if (e) return e.closed; const v = rd("haccp-closed-v1", [2]); return Array.isArray(v) ? v : [2]; };
+const turniMap = d => { const e = d && window.orSto && window.orSto.at(d); return e ? (e.turni || {}) : (rd(KT, {}) || {}); };
+const turni = d => { const w = parse(d).getDay(); if (closedDays(d).includes(w)) return []; const m = turniMap(d)[w]; return Array.isArray(m) && m.length ? m : (TDEF[w] || ["Cena"]); };
 const turno = d => { const a = turni(d); return !a.length ? "Chiuso" : a.length > 1 ? "Pranzo e cena" : a[0]; };
 const tOf = b => b && b.t && b.t < "17:00" ? "Pranzo" : "Cena";
 const cap = d => limit() * Math.max(1, turni(d).length);
@@ -3258,6 +3282,7 @@ function orariView(){
         const now = cur.includes(k) ? cur.filter(x => x !== k) : ["Pranzo", "Cena"].filter(x => x === k || cur.includes(x));
         const m = Object.assign({}, rd(KT, {}) || {}); m[w] = now; wr(KT, m);
         if (window.closedApi) window.closedApi.set(w, !now.length);
+        if (window.orSto) window.orSto.commit();
         orariView(); render();
       };
       row.append(b);
