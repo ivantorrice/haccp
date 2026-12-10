@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <script>
 const FB_CFG = {apiKey:"AIzaSyDgR7_yy8vwORgM1aJcDNU9tkyGfvSDsEk",authDomain:"vittoria-haccp.firebaseapp.com",projectId:"vittoria-haccp",storageBucket:"vittoria-haccp.firebasestorage.app",messagingSenderId:"122368607372",appId:"1:122368607372:web:3b4b70f515ee5eae9367a9"};
-const APPV = "versione 07/12 ore 21:00";
+const APPV = "versione 10/12 ore 11:00";
 const AI_FAST = [{m:"gemini-3.5-flash-lite"}, {m:"gemini-3.8-flash"}, {m:"gemini-3.1-flash-lite"}];
 const AI_SMART = [{m:"gemini-3.5-flash-lite"}, {m:"gemini-3.8-flash"}, {m:"gemini-3.6-flash"}];
 async function shrinkImg(blob, max){
@@ -1598,7 +1598,7 @@ renderCal();
     return E("label", {cls: "f"}, document.createTextNode(lab), inp);
   }
   function voceEd(s, vi, p, si, pfx){
-    const v = s.voci[vi], key = (pfx || "") + si + "." + vi, wrap = E("div", {style: "border:1px solid var(--line,#ccc);border-radius:10px;padding:8px;margin:6px 0"});
+    const v = s.voci[vi], key = (pfx || "") + si + "." + vi, wrap = E("div", {style: "border:1px solid var(--line,#ccc);border-radius:10px;padding:8px;margin:6px 0"}); wrap.dataset.vk = key;
     const head = E("div", {cls: "row", style: "align-items:center"});
     const t = E("button", {type: "button", text: (v.h ? "🚫 " : "") + (v.n || "(senza nome)") + "  ·  " + (v.p || "") + (v.h ? "  ·  nascosta nel PDF" : ""), style: "flex:1;text-align:left;min-height:44px" + (v.h ? ";opacity:.55" : "")});
     t.onclick = () => { openV = openV === key ? "" : key; renderList(); };
@@ -1675,6 +1675,7 @@ renderCal();
     }
     return wrap;
   }
+  const scrollV = () => { try { const el = document.querySelector('[data-vk="' + openV + '"]'); if (el) window.scrollTo({top: Math.max(0, el.getBoundingClientRect().top + window.pageYOffset - 70), behavior: "auto"}); } catch(e){} };
   function pageEd(p, i){
     const box = E("div", {style: "margin-top:10px"});
     if (p.tipo === "cover"){ box.append(E("p", {cls: "meta", text: "Pagina di copertina: mostra il logo del ristorante."})); }
@@ -1693,10 +1694,11 @@ renderCal();
         up.onclick = () => { if (mv(p.sezioni, si, -1)){ sv(); openV = ""; renderList(); } };
         dn.onclick = () => { if (mv(p.sezioni, si, 1)){ sv(); openV = ""; renderList(); } };
         sh.append(sn, up, dn); sb.append(sh);
+        const add = E("button", {type: "button", text: "+ Nuovo piatto / voce", style: "width:100%;margin:6px 0;min-height:48px"});
+        add.onclick = () => { s.voci.push({n: "Nuova voce", d: "", a: "", p: ""}); sv(); openV = si + "." + (s.voci.length - 1); renderList(); scrollV(); };
+        sb.append(add);
         s.voci.forEach((v, vi) => sb.append(voceEd(s, vi, p, si)));
-        const add = E("button", {type: "button", text: "+ Aggiungi voce", style: "width:100%;margin-top:6px"});
-        add.onclick = () => { s.voci.push({n: "Nuova voce", d: "", a: "", p: ""}); sv(); openV = si + "." + (s.voci.length - 1); renderList(); };
-        sb.append(add, arm("Elimina la sezione " + (s.nome || ""), () => { p.sezioni.splice(si, 1); sv(); openV = ""; renderList(); }));
+        sb.append(arm("Elimina la sezione " + (s.nome || ""), () => { p.sezioni.splice(si, 1); sv(); openV = ""; renderList(); }));
         box.append(sb);
       });
       const as = E("button", {type: "button", text: "+ Aggiungi sezione", style: "width:100%;margin-top:14px"});
@@ -1731,14 +1733,14 @@ renderCal();
         if (openS === key){
           if (full) c.append(E("p", {cls: "meta", text: "Questa pagina del PDF è troppo piena: accorcia qualche descrizione o togli una voce, altrimenti il testo esce dal foglio."}));
           c.append(field("Titolo della portata (es. PRIMI)", s.nome, x => { s.nome = x; }));
-          s.voci.forEach((v, vi) => c.append(voceEd(s, vi, p, si, "s" + i + ":")));
-          const add = E("button", {type: "button", text: "+ Aggiungi voce", style: "width:100%;margin-top:6px"});
-          add.onclick = () => { s.voci.push({n: "Nuova voce", d: "", a: "", p: ""}); sv(); openV = "s" + i + ":" + si + "." + (s.voci.length - 1); renderList(); };
+          const add = E("button", {type: "button", text: "+ Nuovo piatto / voce", style: "width:100%;margin:6px 0;min-height:48px"});
+          add.onclick = () => { s.voci.push({n: "Nuova voce", d: "", a: "", p: ""}); sv(); openV = "s" + i + ":" + si + "." + (s.voci.length - 1); renderList(); scrollV(); };
           c.append(add);
           const sk = "sec" + key, kb = E("button", {type: "button", text: "+ Dal Menu cucina", style: "width:100%;margin-top:6px;min-height:44px"});
           kb.onclick = () => { pick = pick === sk ? "" : sk; renderList(); };
           c.append(kb);
           if (pick === sk) c.append(pickRow(r => { const i2 = ingrOf(r), an = analyze(i2), nv = {n: r.nome, d: "", a: an.n.join(","), p: fmtPrice(r)}; if (i2) nv.i = i2; const dt = dtFromAnalysis(an, []); if (an.any && dt.length) nv.dt = dt; s.voci.push(nv); sv(); openV = "s" + i + ":" + si + "." + (s.voci.length - 1); }));
+          s.voci.forEach((v, vi) => c.append(voceEd(s, vi, p, si, "s" + i + ":")));
         }
         box.append(c);
       });
@@ -3325,7 +3327,7 @@ function barUpd(){
   const l2 = E("div", {style: "font-size:14px;font-weight:400;opacity:.85", text: n + (n === 1 ? " prenotazione" : " prenotazioni") + " · limite " + lim + " · tocca per aprire le prenotazioni"});
   bar.append(l1, l2);
 }
-$("quickPren").onclick = () => { $("aCarta").click(); $("tPren").click(); sub = "g"; setDay(ymd(new Date())); const n = $("pn_n"); if (n){ n.scrollIntoView({block: "center"}); try { n.focus({preventScroll: true}); } catch(e){} } };
+$("quickPren").onclick = () => { $("aCarta").click(); $("tPren").click(); sub = "g"; setDay(ymd(new Date())); const go = () => { const f = $("pn_form"), n = $("pn_n"); if (!f || !n) return; const y = f.getBoundingClientRect().top + window.pageYOffset - 70; window.scrollTo({top: Math.max(0, y), behavior: "auto"}); try { n.focus({preventScroll: true}); } catch(e){} }; go(); requestAnimationFrame(go); setTimeout(go, 120); setTimeout(go, 350); };
 bar.onclick = () => { $("aCarta").click(); $("tPren").click(); setDay(ymd(new Date())); };
 const SEEN = "haccp-pren-seen";
 function seenSet(){ try { const v = JSON.parse(localStorage.getItem(SEEN)); return v ? new Set(v) : null; } catch(e){ return null; } }
