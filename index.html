@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <script>
 const FB_CFG = {apiKey:"AIzaSyDgR7_yy8vwORgM1aJcDNU9tkyGfvSDsEk",authDomain:"vittoria-haccp.firebaseapp.com",projectId:"vittoria-haccp",storageBucket:"vittoria-haccp.firebasestorage.app",messagingSenderId:"122368607372",appId:"1:122368607372:web:3b4b70f515ee5eae9367a9"};
-const APPV = "versione 10/12 ore 11:00";
+const APPV = "versione 12/12 ore 18:00";
 const AI_FAST = [{m:"gemini-3.5-flash-lite"}, {m:"gemini-3.8-flash"}, {m:"gemini-3.1-flash-lite"}];
 const AI_SMART = [{m:"gemini-3.5-flash-lite"}, {m:"gemini-3.8-flash"}, {m:"gemini-3.6-flash"}];
 async function shrinkImg(blob, max){
@@ -421,6 +421,9 @@ textarea{display:block;width:100%;margin-top:4px;padding:12px;font:inherit;font-
 <div class="row"><label class="f" style="flex:1">Temperatura finale (°C)<input type="number" id="aTf" step="0.1" inputmode="decimal"></label><label class="f" style="flex:1">Durata (minuti)<input type="number" id="aDur" step="1" inputmode="numeric"></label></div>
 <label class="f">Lotto<input type="text" id="aLot" autocomplete="off" autocapitalize="characters"></label>
 <p class="meta" id="aLotHint"></p>
+<div id="aLotOpts" class="row" style="flex-wrap:wrap;gap:6px;margin:0 0 8px"></div>
+<label class="f">Ingredienti (separati da virgola, per carne e ricette)<input type="text" id="aIng" autocomplete="off" placeholder="es. macinato di bovino, macinato di suino"></label>
+<div id="aIngList"></div>
 <div class="cq" id="aConf" hidden><span id="aConfLbl">Raggiunta la temperatura prevista dal piano HACCP</span><div class="seg" role="group"><button type="button" data-v="Sì" aria-pressed="true">Sì</button><button type="button" data-v="No" aria-pressed="false">No</button></div></div>
 <label class="f">Firma<input type="text" id="aFirma" autocomplete="off"></label>
 <p id="aSt" role="status"></p>
@@ -893,11 +896,35 @@ function findLot(name){
   const all = entries.slice().sort((a, b) => b.t - a.t);
   return all.find(e => norm(e.prodotto) === n) || all.find(e => norm(e.prodotto).includes(n) || n.includes(norm(e.prodotto)) && norm(e.prodotto).length > 1) || all.find(e => n.length > 4 && norm(e.prodotto).split(/\s+/).some(wd => wd.length > 4 && wd.slice(0, -1) === n.slice(0, -1))) || null;
 }
+function lotOpts(e){
+  const box = $("aLotOpts"); box.textContent = ""; if (!e) return;
+  const key = norm(e.prodotto), seen = new Set(), alt = [];
+  entries.slice().sort((a, b) => b.t - a.t).forEach(x => { if (norm(x.prodotto) === key && x.lotto && !seen.has(x.lotto)){ seen.add(x.lotto); alt.push(x); } });
+  if (alt.length < 2) return;
+  const l = document.createElement("span"); l.className = "meta"; l.textContent = "Altri lotti di questo prodotto:"; l.style.flexBasis = "100%"; box.append(l);
+  alt.slice(0, 5).forEach(x => { const b = document.createElement("button"); b.type = "button"; b.textContent = x.lotto + " · " + dmy(ymd(x.t)); b.style.minHeight = "44px"; b.onclick = () => { $("aLot").value = x.lotto; lotAuto = false; $("aLotHint").textContent = "Lotto scelto dall’arrivo del " + dmy(ymd(x.t)) + "."; }; box.append(b); });
+}
 function autoLot(){
-  const e = findLot($("aProd").value);
+  const e = findLot($("aProd").value); lotOpts(lotAuto ? e : null);
   if (lotAuto){ $("aLot").value = e ? e.lotto : ""; }
   $("aLotHint").textContent = e && lotAuto ? "Lotto preso dall’ultimo arrivo di " + (e.prodotto || "prodotto") + " (" + fmt(e.t) + "). Se non è quello giusto, cancellalo e scrivi a mano." : "";
 }
+let ingMan = {};
+function ingRows(){
+  return $("aIng").value.split(",").map(x => x.trim()).filter(x => x.length > 1).map(n => { const k = norm(n), e = findLot(n); return {n, lotto: ingMan[k] != null ? ingMan[k] : (e && e.lotto ? e.lotto : ""), auto: ingMan[k] == null && !!(e && e.lotto), d: e ? e.t : 0}; });
+}
+function renderIng(){
+  const box = $("aIngList"); box.textContent = "";
+  ingRows().forEach(r => {
+    const lab = document.createElement("label"); lab.className = "f";
+    lab.append(document.createTextNode("Lotto di " + r.n + (r.auto ? " (preso dall’arrivo del " + dmy(ymd(r.d)) + ")" : (r.lotto ? "" : " — non trovato in Merce in arrivo, scrivilo a mano"))));
+    const inp = document.createElement("input"); inp.type = "text"; inp.value = r.lotto; inp.autocomplete = "off"; inp.autocapitalize = "characters";
+    inp.addEventListener("input", () => { ingMan[norm(r.n)] = inp.value; });
+    lab.append(inp); box.append(lab);
+  });
+}
+$("aIng").addEventListener("input", renderIng);
+const ingSave = () => ingRows().map(r => { const v = (document.querySelector("#aIngList") && [...$("aIngList").querySelectorAll("label")].find(l => l.textContent.startsWith("Lotto di " + r.n))); const inp = v && v.querySelector("input"); return {n: r.n, lotto: (inp ? inp.value : r.lotto).trim()}; });
 $("aProd").addEventListener("input", () => { lotAuto = true; autoLot(); });
 $("aLot").addEventListener("input", () => { lotAuto = false; $("aLotHint").textContent = ""; });
 const nOrNull = s => { const v = parseFloat(String(s).replace(",", ".")); return isNaN(v) ? null : v; };
@@ -909,17 +936,18 @@ $("fAbb").addEventListener("submit", ev => {
   if (data > ymd(Date.now())){ aMsg("La data non può essere futura.", true); return; }
   if (!abConf){ aMsg("Indica se l’abbattimento è conforme.", true); return; }
   const lotto = $("aLot").value.trim(), conf = abConf, withPos = tipo === "Negativo" && $("aPosChk").checked;
+  const ing = ingSave();
   let tPos = NaN;
   if (withPos){ tPos = parseFloat($("aTempPos").value); if (isNaN(tPos)){ aMsg("Inserisci la temperatura iniziale del positivo.", true); return; } }
   if (withPos){
-    abb.push({t: Date.now() - 1, data, tipo: "Positivo", prodotto, temp: tPos, tf: nOrNull($("aTfPos").value), dur: nOrNull($("aDurPos").value), lotto, firma, conf: posConf});
+    abb.push({t: Date.now() - 1, data, tipo: "Positivo", prodotto, temp: tPos, tf: nOrNull($("aTfPos").value), dur: nOrNull($("aDurPos").value), lotto, firma, conf: posConf, ing});
     if (posConf === "No") addNc(data, "Abbattimento positivo non conforme: " + prodotto + (lotto ? " (lotto " + lotto + ")" : ""), "");
   }
-  abb.push({t: Date.now(), data, tipo, prodotto, temp, tf: nOrNull($("aTf").value), dur: nOrNull($("aDur").value), lotto, firma, conf});
+  abb.push({t: Date.now(), data, tipo, prodotto, temp, tf: nOrNull($("aTf").value), dur: nOrNull($("aDur").value), lotto, firma, conf, ing});
   if (pendingAbb != null && tipo === "Negativo"){ const dn = load(SCK, {}); dn[pendingAbb] = "abbattuto"; save(SCK, dn); pendingAbb = null; renderScad(); }
   if (conf === "No") addNc(data, "Abbattimento " + tipo.toLowerCase() + " non conforme: " + prodotto + (lotto ? " (lotto " + lotto + ")" : ""), "");
   save(AKEY, abb);
-  $("aProd").value = ""; $("aTemp").value = ""; $("aLot").value = ""; $("aLotHint").textContent = ""; lotAuto = true; $("aData").value = ymd(Date.now()); lateHint();
+  $("aProd").value = ""; $("aIng").value = ""; ingMan = {}; renderIng(); $("aTemp").value = ""; $("aLot").value = ""; $("aLotHint").textContent = ""; lotAuto = true; $("aData").value = ymd(Date.now()); lateHint();
   abDefReset();
   $("aTempPos").value = ""; posConf = "Sì"; tempAuto = false; $("aConfPos").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.v === "Sì"))); syncPos();
   abConf = "Sì"; $("aConf").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.v === "Sì")));
@@ -933,7 +961,7 @@ function renderAbb(){
     const li = document.createElement("li");
     const b = document.createElement("b"); b.textContent = e.prodotto;
     const l = document.createElement("div"); l.className = "l";
-    l.textContent = e.tipo + ", da " + e.temp.toLocaleString("it-IT", {maximumFractionDigits: 1}) + " °C" + (e.lotto ? ", lotto " + e.lotto : "") + (e.conf ? ", conforme: " + e.conf : "");
+    l.textContent = e.tipo + ", da " + e.temp.toLocaleString("it-IT", {maximumFractionDigits: 1}) + " °C" + (e.lotto ? ", lotto " + e.lotto : "") + (e.conf ? ", conforme: " + e.conf : "") + (e.ing && e.ing.length ? ". Ingredienti: " + e.ing.map(x => x.n + (x.lotto ? " (lotto " + x.lotto + ")" : " (lotto ?)")).join(", ") : "");
     const s = document.createElement("small"); s.textContent = dmy(e.data) + (e.data !== ymd(e.t) ? " (inserito in ritardo)" : "") + ", " + new Date(e.t).toLocaleTimeString("it-IT", {hour: "2-digit", minute: "2-digit"}) + ", " + e.firma;
     li.append(b, l, s); ul.append(li);
   });
@@ -1278,11 +1306,11 @@ const REG = {
     head:["Data","Ora","Prodotto","Fornitore","Lotto","Scadenza","T. arrivo (°C)","T. mezzo","Cond. mezzo","Cond. prodotto","Firma operatore"],
     rows: ym => load(KEY, []).filter(e => inMese(e.t, ym)).sort(byT).map(e => [dmy(ymd(e.t)), hmE(e.t), e.prodotto || "", e.fornitore || "", e.lotto || "", e.scadenza || "", e.ta == null ? "-" : numE(e.ta), e.tt || "-", e.ct || "-", e.cp || "-", e.op || ""])},
   pos: {titolo:"Registro abbattimento positivo", file:"abbattimento-positivo", tipo:"Positivo",
-    head:["Data","Ora","Prodotto","Temp. iniziale (°C)","Temp. finale (°C)","Durata (min)","Lotto","Conforme","Firma"]},
+    head:["Data","Ora","Prodotto","Ingredienti e lotti","Temp. iniziale (°C)","Temp. finale (°C)","Durata (min)","Lotto","Conforme","Firma"]},
   neg: {titolo:"Registro abbattimento negativo", file:"abbattimento-negativo", tipo:"Negativo",
-    head:["Data","Ora","Prodotto","Temp. iniziale (°C)","Temp. finale (°C)","Durata (min)","Lotto","Conforme","Firma"]}
+    head:["Data","Ora","Prodotto","Ingredienti e lotti","Temp. iniziale (°C)","Temp. finale (°C)","Durata (min)","Lotto","Conforme","Firma"]}
 };
-["pos","neg"].forEach(k => { REG[k].rows = ym => load(AKEY, []).filter(e => e.tipo === REG[k].tipo && (ym === "tutto" || e.data.slice(0, 7) === ym)).sort(byT).map(e => [dmy(e.data), (e.data !== ymd(e.t) ? "inserito il " + dmy(ymd(e.t)) + " " + hmE(e.t) : hmE(e.t)), e.prodotto, numE(e.temp), e.tf == null ? "-" : numE(e.tf), e.dur == null ? "-" : String(e.dur), e.lotto || "-", e.conf || "-", e.firma || ""]); });
+["pos","neg"].forEach(k => { REG[k].rows = ym => load(AKEY, []).filter(e => e.tipo === REG[k].tipo && (ym === "tutto" || e.data.slice(0, 7) === ym)).sort(byT).map(e => [dmy(e.data), (e.data !== ymd(e.t) ? "inserito il " + dmy(ymd(e.t)) + " " + hmE(e.t) : hmE(e.t)), e.prodotto, (e.ing && e.ing.length ? e.ing.map(x => x.n + (x.lotto ? ": " + x.lotto : ": ____")).join("; ") : ""), numE(e.temp), e.tf == null ? "-" : numE(e.tf), e.dur == null ? "-" : String(e.dur), e.lotto || "__________", e.conf || "-", e.firma || ""]); });
 
 REG.pulsala = {titolo:"Scheda di pulizia e sanificazione - Sala, deposito e servizi", file:"pulizia-sala", pul:true,
   head:["Data","Interventi giornalieri","Pulizia porte, finestre, soffitti (ogni mese)","Firma e orario"], rows: ym => pulRows("sala", ym)};
