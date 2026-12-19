@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <script>
 const FB_CFG = {apiKey:"AIzaSyDgR7_yy8vwORgM1aJcDNU9tkyGfvSDsEk",authDomain:"vittoria-haccp.firebaseapp.com",projectId:"vittoria-haccp",storageBucket:"vittoria-haccp.firebasestorage.app",messagingSenderId:"122368607372",appId:"1:122368607372:web:3b4b70f515ee5eae9367a9"};
-const APPV = "versione 12/12 ore 18:00";
+const APPV = "versione 19/12 ore 16:20";
 const AI_FAST = [{m:"gemini-3.5-flash-lite"}, {m:"gemini-3.8-flash"}, {m:"gemini-3.1-flash-lite"}];
 const AI_SMART = [{m:"gemini-3.5-flash-lite"}, {m:"gemini-3.8-flash"}, {m:"gemini-3.6-flash"}];
 async function shrinkImg(blob, max){
@@ -3148,6 +3148,31 @@ let edM = null, delM = "", retDraft = null;
 const backToBk = id => { const dr = retDraft; retDraft = null; edM = null; if (!dr) return false; if (id) dr.mn = id; sub = "g"; render(); $("pn_form").textContent = ""; form(dr); window.scrollTo(0, 0); return true; };
 const labE = (a, x) => E("label", {cls: "f"}, document.createTextNode(a), x);
 const rids = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+const fdl = d => { if (!d) return ""; const x = parse(d), w = DN[x.getDay()]; return w.charAt(0).toUpperCase() + w.slice(1) + " " + x.getDate() + " " + MN[x.getMonth()] + " " + x.getFullYear(); };
+const evInfo = m => {
+  const bs = live().filter(b => b.mn === m.id && b.st !== "ann").sort((a, b) => String(a.d).localeCompare(String(b.d)));
+  const out = bs.map(b => [fdl(b.d) + (b.t ? " ore " + b.t : ""), b.n || "senza nome", Number(b.p) > 0 ? b.p + " persone" : ""].filter(Boolean).join(" · "));
+  if (!out.length && (m.d || m.c || m.p)) out.push([fdl(m.d), m.c, Number(m.p) > 0 ? m.p + " persone" : ""].filter(Boolean).join(" · "));
+  return out;
+};
+const evBanner = m => { const l = evInfo(m); if (!l.length) return null; const b = E("div", {style: "background:var(--acc);color:var(--accink);border-radius:10px;padding:9px 11px;margin:6px 0;font-weight:700;line-height:1.35"}); l.forEach(x => b.append(E("div", {text: x}))); return b; };
+function parseMenu(txt){
+  const KW = [[/^antipast\w*/i, "Antipasto"], [/^prim[io]\b(?:\s+piatt\w*)?/i, "Primo"], [/^second[io]\b(?:\s+piatt\w*)?/i, "Secondo"], [/^contorn\w*/i, "Contorno"], [/^(?:dolc\w*|dessert\w*)/i, "Dolce"], [/^formagg\w*/i, "Formaggi"], [/^(?:bevand\w*|vin[oi]\b)/i, "Bevande"]];
+  const out = [], loose = []; let cur = null, pr = null;
+  const clean = l => l.replace(/^\s*(?:[-–—•*·▪◦]|\d+[.)]|#+)\s*/, "").replace(/^\*+|\*+$/g, "").trim();
+  String(txt || "").split(/\r?\n/).forEach(raw => {
+    let l = clean(raw); if (!l) return;
+    const pm = l.match(/(\d+(?:[.,]\d+)?)\s*(?:€|euro)\s*(?:a persona|a testa|pp|cad)|(?:€|euro)\s*(\d+(?:[.,]\d+)?)\s*(?:a persona|a testa|pp)/i);
+    if (pm && l.length < 60){ pr = (pm[1] || pm[2]).replace(",", "."); return; }
+    let hit = null;
+    for (const [re, name] of KW){ const m = l.match(re); if (m){ const rest = l.slice(m[0].length).replace(/^\s*[:\-–—]\s*/, "").trim(); if (!rest || /^[:\-–—]/.test(l.slice(m[0].length).trim()) || l.length < 24 && !/\s/.test(l.slice(m[0].length).trim())){ hit = {name, rest: /^[(\[]/.test(rest) ? "" : rest}; } break; } }
+    if (hit){ cur = out.find(x => x.t === hit.name) || (out.push({t: hit.name, r: []}), out[out.length - 1]); if (hit.rest) cur.r.push(hit.rest); return; }
+    if (cur) cur.r.push(l); else loose.push(l);
+  });
+  const res = out.map(x => ({t: x.t, r: x.r.join("\n")}));
+  if (loose.length) res.unshift({t: "Da assegnare", r: loose.join("\n")});
+  return {portate: res, pr, found: out.length};
+}
 function evView(){
   const box = $("pn_e"); box.textContent = "";
   if (edM){ evEditor(box); return; }
@@ -3159,6 +3184,10 @@ function evView(){
   ms.forEach(m => {
     const used = live().filter(b => b.mn === m.id).length, nd = (m.portate || []).reduce((a, x) => a + String(x.r || "").split("\n").filter(z => z.trim()).length, 0);
     const c = E("div", {cls: "tk"}, E("b", {text: m.n}), E("small", {text: (m.portate || []).length + " portate · " + nd + " piatti" + (ppOf(m, m.p) > 0 ? " · " + eur(ppOf(m, m.p)) + " a persona" : " · prezzo non indicato") + (used ? " · collegato a " + used + (used === 1 ? " prenotazione" : " prenotazioni") : "")}));
+    const bn = evBanner(m); if (bn) c.insertBefore(bn, c.children[1] || null);
+    const det = E("div", {style: "display:none;margin:6px 0"}); (m.portate || []).forEach(po => { det.append(E("b", {text: po.t || "Portata", style: "display:block;margin-top:6px"})); String(po.r || "").split("\n").filter(z => z.trim()).forEach(z => det.append(E("div", {text: z}))); });
+    const vb = E("button", {type: "button", text: "Vedi i piatti", style: "min-height:44px;margin-top:6px"}); vb.onclick = () => { const o = det.style.display === "none"; det.style.display = o ? "block" : "none"; vb.textContent = o ? "Nascondi i piatti" : "Vedi i piatti"; };
+    c.append(vb, det);
     const row = E("div", {cls: "row", style: "flex-wrap:wrap;margin-top:6px"});
     const mk = (t, fn, cl) => { const x = E("button", {type: "button", text: t, cls: cl || "", style: "min-height:44px"}); x.onclick = fn; return x; };
     row.append(mk("PDF", () => pdfEv(m, {}), "p"), mk("Modifica", () => { edM = JSON.parse(JSON.stringify(m)); evView(); window.scrollTo(0, 0); }),
@@ -3167,10 +3196,12 @@ function evView(){
     c.append(row); box.append(c);
   });
 }
+let edNote = "";
 function evEditor(box){
   const d = edM, f = E("div", {cls: "tk"});
   f.append(E("b", {text: d.id ? "Modifica menu evento" : "Nuovo menu evento"}));
   const inp = (label, key, type, ph) => { const i = E("input", {type: type || "text", placeholder: ph || "", autocomplete: "off"}); if (type === "number"){ i.setAttribute("inputmode", "decimal"); i.setAttribute("step", "any"); } i.value = d[key] == null ? "" : d[key]; i.addEventListener("input", () => { d[key] = i.value; }); return labE(label, i); };
+  if (d.id){ const bn = evBanner(d); if (bn) f.append(bn); }
   if (retDraft) f.append(E("p", {cls: "meta", text: "Stai creando il menu per la prenotazione di " + (retDraft.n || "questo cliente") + ". Quando salvi torni alla prenotazione, con il menu già collegato."}));
   if (!(Number(d.pr) > 0) && Number(d.f) > 0 && Number(d.p) > 0) d.pr = Math.round(Number(d.f) / Number(d.p) * 100) / 100;
   f.append(inp("Nome del menu (es. Compleanno Mario)", "n"), inp("Prezzo a persona (€)", "pr", "number", "es. 55"));
@@ -3179,6 +3210,22 @@ function evEditor(box){
   f.append(tot); setTimeout(() => { f.querySelectorAll("input").forEach(i => i.addEventListener("input", updTot)); updTot(); }, 0);
   f.append(inp("Per chi (facoltativo, compare nel PDF)", "c"), E("div", {cls: "row"}, E("div", {style: "flex:1"}, inp("Data (facoltativa)", "d", "date")), E("div", {style: "flex:1"}, inp("Persone", "p", "number"))));
   const ric = (() => { try { return (JSON.parse(localStorage.getItem("haccp-ric-v1")) || []).map(r => r.nome).filter(Boolean).sort((a, b) => a.localeCompare(b, "it")); } catch(e){ return []; } })();
+  const allEmpty = d.portate.every(x => !String(x.r || "").trim());
+  const pd0 = E("details", {style: "border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:10px 0"}); if (allEmpty) pd0.open = true;
+  pd0.append(E("summary", {text: "Incolla un menu già scritto", style: "font-weight:700;min-height:44px;display:flex;align-items:center;cursor:pointer"}));
+  const pt = E("textarea", {rows: "7", placeholder: "Incolla qui il menu, per esempio:\nAntipasti\nTagliere di salumi\nPrimi\nTagliatelle al ragù\nSecondi\nArrosto di vitello\nDolci\nTiramisù"});
+  const pmsg = E("p", {cls: "meta", style: "min-height:1.3em;margin:4px 0"});
+  const pcl = E("button", {type: "button", text: "Incolla dagli appunti", style: "min-height:44px;margin:6px 6px 0 0"}); pcl.onclick = async () => { try { pt.value = await navigator.clipboard.readText(); } catch(e){ pmsg.textContent = "Non riesco a leggere gli appunti: tieni premuto nel riquadro e scegli Incolla."; } };
+  const pgo = E("button", {type: "button", cls: "p", text: "Dividi in portate", style: "min-height:44px;margin-top:6px"});
+  pgo.onclick = () => {
+    const r = parseMenu(pt.value); if (!r.portate.length){ pmsg.textContent = "Non c'è niente da dividere: incolla prima il testo."; return; }
+    if (allEmpty) d.portate = r.portate; else r.portate.forEach(np => { const ex = d.portate.find(x => String(x.t || "").trim().toLowerCase() === np.t.toLowerCase()); if (ex) ex.r = (ex.r ? String(ex.r).replace(/\s+$/, "") + "\n" : "") + np.r; else d.portate.push(np); });
+    if (r.pr && !(Number(d.pr) > 0)) d.pr = r.pr;
+    edNote = r.found ? "Ho diviso il menu in " + r.found + (r.found === 1 ? " portata" : " portate") + ". Controlla e correggi sotto." : "Non ho trovato titoli come Antipasti o Primi: i piatti sono in «Da assegnare», spostali tu.";
+    evView();
+  };
+  pd0.append(pt, E("div", {}, pcl, pgo), pmsg); f.append(pd0);
+  if (edNote){ f.append(E("p", {cls: "s ok", text: edNote, style: "margin:4px 0"})); edNote = ""; }
   d.portate.forEach((po, i) => {
     const w = E("div", {style: "border:1px solid var(--line);border-radius:12px;padding:10px;margin:10px 0"});
     const ti = E("input", {type: "text", placeholder: "Portata (es. Antipasto)", autocomplete: "off"}); ti.value = po.t || ""; ti.addEventListener("input", () => { po.t = ti.value; });
