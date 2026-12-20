@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <script>
 const FB_CFG = {apiKey:"AIzaSyDgR7_yy8vwORgM1aJcDNU9tkyGfvSDsEk",authDomain:"vittoria-haccp.firebaseapp.com",projectId:"vittoria-haccp",storageBucket:"vittoria-haccp.firebasestorage.app",messagingSenderId:"122368607372",appId:"1:122368607372:web:3b4b70f515ee5eae9367a9"};
-const APPV = "versione 20/12 ore 10:15";
+const APPV = "versione 20/12 ore 11:50";
 const AI_FAST = [{m:"gemini-3.5-flash-lite"}, {m:"gemini-3.8-flash"}, {m:"gemini-3.1-flash-lite"}];
 const AI_SMART = [{m:"gemini-3.5-flash-lite"}, {m:"gemini-3.8-flash"}, {m:"gemini-3.6-flash"}];
 async function shrinkImg(blob, max){
@@ -2404,8 +2404,69 @@ function renderPrezzi(){
 }
 
 // ---------- Lista spesa
+let evWeek = 0;
+function eventiSett(){
+  const rj = k => { try { const v = JSON.parse(localStorage.getItem(k) || "[]"); return Array.isArray(v) ? v.filter(x => x && !x.x) : []; } catch(e){ return []; } };
+  const pren = rj("haccp-pren-v1"), menus = rj("haccp-ev-v1"), ric = rj("haccp-ric-v1");
+  const now = new Date(); now.setHours(12, 0, 0, 0);
+  const mon = new Date(now); mon.setDate(mon.getDate() - ((now.getDay() + 6) % 7) + evWeek * 7);
+  const sun = new Date(mon); sun.setDate(sun.getDate() + 6);
+  const a = ymd(mon.getTime()), z = ymd(sun.getTime());
+  const MS = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"], WS = ["dom", "lun", "mar", "mer", "gio", "ven", "sab"];
+  const lab2 = mon.getDate() + (mon.getMonth() !== sun.getMonth() ? " " + MS[mon.getMonth()] : "") + " – " + sun.getDate() + " " + MS[sun.getMonth()];
+  const evs = pren.filter(b => b.ev && b.st !== "ann" && b.d >= a && b.d <= z).sort((x, y) => (x.d + x.t).localeCompare(y.d + y.t));
+  const fmt = n => { const r = Math.round(n * 10) / 10; return String(r).replace(".", ","); };
+  const nz = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+  const dishes = {}, ingr = {}, cakes = {}; const lines = [];
+  const isCake = k => /\b(torta|torte|millefoglie|mille foglie|1000 foglie)\b/.test(k);
+  evs.forEach(b => {
+    const m = menus.find(x => x.id === b.mn), px = Number(b.p) || 0, prev = b.es !== "conf", dt = parse2(b.d);
+    lines.push({txt: WS[dt.getDay()] + " " + dt.getDate() + " " + MS[dt.getMonth()] + " · " + (b.n || "senza nome") + " · " + px + " persone · " + (prev ? "preventivo" : "confermato") + (m ? " · menu «" + m.n + "»" : " · MENU NON COLLEGATO"), prev});
+    if (!m) return;
+    (m.portate || []).forEach(po => String(po.r || "").split("\n").map(x => x.trim()).filter(Boolean).forEach(line => {
+      const key = nz(line); if (!key) return;
+      if (isCake(key)){ const c = cakes[key] || (cakes[key] = {n: line, c: 0, p: 0}); if (prev) c.p += px; else c.c += px; return; }
+      const d = dishes[key] || (dishes[key] = {n: line, c: 0, p: 0}); if (prev) d.p += px; else d.c += px;
+      const rc = ric.find(r => { const rn = nz(r.nome); return rn.length >= 4 && (key.includes(rn) || rn.includes(key)); });
+      if (rc && Number(rc.porz) > 0) (rc.ingr || []).forEach(i => { const q = Number(i.q); if (!(q > 0) || !i.prodotto) return; const kk = nz(i.prodotto) + "|" + (i.um || ""); const o = ingr[kk] || (ingr[kk] = {n: i.prodotto, um: i.um || "", c: 0, p: 0}); const v = q * px / Number(rc.porz); if (prev) o.p += v; else o.c += v; });
+    }));
+  });
+  const box = h("div", {class: "tk"});
+  box.append(h("b", {text: "Eventi con menu · settimana " + lab2}));
+  box.append(h("div", {class: "row", style: "margin:6px 0"},
+    h("button", {type: "button", text: "◀", "aria-label": "Settimana prima", style: "min-width:48px;min-height:44px", onclick: () => { evWeek--; renderSpesa(); }}),
+    h("button", {type: "button", text: evWeek === 0 ? "Questa settimana" : "Torna a questa settimana", style: "flex:1;min-height:44px", onclick: () => { evWeek = 0; renderSpesa(); }}),
+    h("button", {type: "button", text: "▶", "aria-label": "Settimana dopo", style: "min-width:48px;min-height:44px", onclick: () => { evWeek++; renderSpesa(); }})));
+  if (!evs.length){ box.append(h("p", {class: "meta", text: "Nessun evento con menu in questa settimana."})); return box; }
+  lines.forEach(l => box.append(h("div", {text: l.txt, style: "margin:3px 0;" + (l.prev ? "opacity:.8" : "font-weight:700")})));
+  const kg = n => fmt(n * 0.1) + " kg";
+  const C = Object.values(cakes).sort((x, y) => (y.c + y.p) - (x.c + x.p));
+  const txt = ["Eventi con menu, settimana " + lab2];
+  if (C.length){
+    box.append(h("b", {text: "Torte (100 g a persona)", style: "display:block;margin-top:10px"}));
+    txt.push("", "Torte:");
+    C.forEach(c => { const t = c.n + " per " + c.c + " persone = " + kg(c.c) + (c.p ? " (+" + c.p + " persone, " + kg(c.p) + ", se si confermano i preventivi)" : ""); box.append(h("div", {text: t, style: "margin:2px 0;font-weight:700"})); txt.push("- " + t); });
+  }
+  const D = Object.values(dishes).sort((x, y) => (y.c + y.p) - (x.c + x.p));
+  if (D.length){
+    box.append(h("b", {text: "Piatti da preparare (1 porzione a persona)", style: "display:block;margin-top:10px"}));
+    txt.push("", "Piatti:");
+    D.forEach(d => { const t = d.c + " × " + d.n + (d.p ? " (+" + d.p + " se si confermano i preventivi)" : ""); box.append(h("div", {text: t, style: "margin:2px 0"})); txt.push("- " + t); });
+  }
+  const I = Object.values(ingr).sort((x, y) => x.n.localeCompare(y.n, "it"));
+  if (I.length){
+    box.append(h("b", {text: "Ingredienti dalle ricette del Menu cucina", style: "display:block;margin-top:10px"}));
+    txt.push("", "Ingredienti:");
+    I.forEach(o => { const t = o.n + ": " + fmt(o.c) + " " + o.um + (o.p ? " (+" + fmt(o.p) + " con i preventivi)" : ""); box.append(h("div", {text: t, style: "margin:2px 0"})); txt.push("- " + t); });
+  } else box.append(h("p", {class: "meta", text: "Per avere anche i chilogrammi serve la ricetta del piatto nel Menu cucina, con il nome simile a quello scritto nel menu."}));
+  const cp = h("button", {type: "button", text: "Copia il riepilogo", style: "margin-top:8px;min-height:44px", onclick: async () => { try { await navigator.clipboard.writeText(txt.join("\n")); cp.textContent = "Copiato"; } catch(e){ cp.textContent = "Non riesco a copiare"; } }});
+  box.append(cp);
+  return box;
+}
+const parse2 = d => new Date(String(d) + "T12:00:00");
 function renderSpesa(){
   const box = $("mg_sl"); box.textContent = "";
+  try { box.append(eventiSett()); } catch(e){}
   const extra = Array.isArray(cfg.extra) ? cfg.extra : (cfg.extra = []), saveX = () => save(FK, cfg);
   const inN = h("input", {type: "text", placeholder: "Prodotto (anche se non è in magazzino)", autocomplete: "off"}), inQ = h("input", {type: "text", placeholder: "Quantità (es. 2 kg)", autocomplete: "off"}), inF = h("input", {type: "text", placeholder: "Fornitore", autocomplete: "off", setAttribute: null});
   inF.setAttribute("list", "mg_fdl");
@@ -2975,6 +3036,8 @@ function head(){
   (ts.length ? ts : [null]).forEach(tn => {
     const tot = total(day, null, tn), bad = tot > lim;
     box.append(E("p", {cls: "s " + (bad ? "bad" : "ok"), style: "font-size:20px;font-weight:700;margin:4px 0", text: (ts.length > 1 ? tn + " · " : "") + "Coperti " + tot + " / " + lim + (bad ? " · superato di " + (tot - lim) : " · liberi " + (lim - tot))}));
+    const pv = live().filter(b => b.d === day && b.st !== "ann" && isPrev(b) && (!tn || tOf(b) === tn)), pvp = pv.reduce((x, b) => x + (Number(b.p) || 0), 0);
+    if (pv.length) box.append(E("p", {cls: "meta", style: "margin:0 0 4px;font-weight:700", text: "+ " + pvp + " persone in preventivo (" + pv.length + (pv.length === 1 ? " evento" : " eventi") + ", non contati nei coperti finché non li confermi)"}));
     const bar = E("div", {style: "height:10px;border-radius:5px;background:var(--line);overflow:hidden;margin-bottom:8px"}); bar.append(E("div", {style: "height:100%;width:" + Math.min(100, tot / lim * 100) + "%;background:" + (bad ? "var(--warn)" : "var(--acc)")})); box.append(bar);
   });
   const nt = active(day).filter(b => tmin(b.t) == null).length;
