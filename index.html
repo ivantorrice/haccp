@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <script>
 const FB_CFG = {apiKey:"AIzaSyDgR7_yy8vwORgM1aJcDNU9tkyGfvSDsEk",authDomain:"vittoria-haccp.firebaseapp.com",projectId:"vittoria-haccp",storageBucket:"vittoria-haccp.firebasestorage.app",messagingSenderId:"122368607372",appId:"1:122368607372:web:3b4b70f515ee5eae9367a9"};
-const APPV = "versione 19/12 ore 16:20";
+const APPV = "versione 20/12 ore 10:15";
 const AI_FAST = [{m:"gemini-3.5-flash-lite"}, {m:"gemini-3.8-flash"}, {m:"gemini-3.1-flash-lite"}];
 const AI_SMART = [{m:"gemini-3.5-flash-lite"}, {m:"gemini-3.8-flash"}, {m:"gemini-3.6-flash"}];
 async function shrinkImg(blob, max){
@@ -344,8 +344,8 @@ textarea{display:block;width:100%;margin-top:4px;padding:12px;font:inherit;font-
 #pn_cal .cd.ct{outline:2px solid var(--acc);outline-offset:1px}
 #pn_cal .cd.cs{background:var(--acc)!important;color:var(--accink)!important;border-color:var(--acc)}
 #pn_cal .cd.cf{background:var(--warn);color:#fff;border-color:var(--warn)}
-#pn_cal .cd .st{position:absolute;top:0;right:3px;font-size:12px;color:var(--warn)}
-#pn_cal .cd.cf .st,#pn_cal .cd.cs .st,#pn_cal .cd.dk .st{color:#FFE2CF}
+#pn_cal .cd .st{position:absolute;top:-1px;right:2px;font-size:17px;line-height:1;font-weight:900;color:#0AA5F0;text-shadow:0 0 2px #fff,0 0 3px #fff,0 0 4px #fff}
+#pn_cal .cd.cf .st,#pn_cal .cd.cs .st,#pn_cal .cd.dk .st{color:#0AA5F0}
 #pn_cal .cd.dk{color:var(--accink)}
 #pn_cal .tg{width:100%;margin-top:8px;min-height:44px;font-size:16px}
 #pn_cal .lg{font-size:12.5px;color:var(--mute);margin:8px 0 0}
@@ -2939,7 +2939,7 @@ const MN = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "lugli
 const E = (t, p, ...k) => { const e = document.createElement(t); if (p) for (const a in p){ if (a === "text") e.textContent = p[a]; else if (a === "cls") e.className = p[a]; else if (a === "on") for (const ev in p.on) e.addEventListener(ev, p.on[ev]); else e.setAttribute(a, p[a]); } k.forEach(x => { if (x != null) e.append(x); }); return e; };
 let day = ymd(new Date()), sub = "g", editId = null, over = false, openC = "", per = "f14";
 const limit = () => { const v = Number(rd(KL, 54)); return v > 0 ? v : 54; };
-const live = () => rd(K, []).filter(b => !b.x);
+const live = () => rd(K, []).filter(b => !b.x).map(b => b.t == null ? Object.assign({}, b, {t: ""}) : b);
 const KE = "haccp-ev-v1", isPrev = b => !!(b.ev && b.es === "prev");
 const menusEv = () => rd(KE, []).filter(m => !m.x).sort((a, b) => (a.n || "").localeCompare(b.n || "", "it"));
 const eur = v => (Number(v) || 0).toLocaleString("it-IT", {minimumFractionDigits: 0, maximumFractionDigits: 2}) + " €";
@@ -2952,7 +2952,8 @@ const closedDays = d => { const e = d && window.orSto && window.orSto.at(d); if 
 const turniMap = d => { const e = d && window.orSto && window.orSto.at(d); return e ? (e.turni || {}) : (rd(KT, {}) || {}); };
 const turni = d => { const w = parse(d).getDay(); if (closedDays(d).includes(w)) return []; const m = turniMap(d)[w]; return Array.isArray(m) && m.length ? m : (TDEF[w] || ["Cena"]); };
 const turno = d => { const a = turni(d); return !a.length ? "Chiuso" : a.length > 1 ? "Pranzo e cena" : a[0]; };
-const tOf = b => b && b.t && b.t < "17:00" ? "Pranzo" : "Cena";
+const tmin = t => { const m = String(t == null ? "" : t).match(/(\d{1,2})\s*[:.hH]?\s*(\d{2})?/); return m ? (+m[1]) * 60 + (+(m[2] || 0)) : null; };
+const tOf = b => { const m = tmin(b && b.t); if (m == null){ const a = b && b.d ? turni(b.d) : []; return a.length === 1 ? a[0] : "Pranzo"; } return m < 17 * 60 ? "Pranzo" : "Cena"; };
 const cap = d => limit() * Math.max(1, turni(d).length);
 const turnoNow = d => { const a = turni(d); return !a.length ? "Chiuso" : a.length > 1 ? (new Date().getHours() < 17 ? "Pranzo" : "Cena") : a[0]; };
 const slots = d => { const a = turni(d), ts = a.length ? a : ["Cena"], out = []; ts.forEach(k => { for (let m = TR[k][0]; m <= TR[k][1]; m += 15) out.push(pad(Math.floor(m / 60)) + ":" + pad(m % 60)); }); return out; };
@@ -2976,6 +2977,8 @@ function head(){
     box.append(E("p", {cls: "s " + (bad ? "bad" : "ok"), style: "font-size:20px;font-weight:700;margin:4px 0", text: (ts.length > 1 ? tn + " · " : "") + "Coperti " + tot + " / " + lim + (bad ? " · superato di " + (tot - lim) : " · liberi " + (lim - tot))}));
     const bar = E("div", {style: "height:10px;border-radius:5px;background:var(--line);overflow:hidden;margin-bottom:8px"}); bar.append(E("div", {style: "height:100%;width:" + Math.min(100, tot / lim * 100) + "%;background:" + (bad ? "var(--warn)" : "var(--acc)")})); box.append(bar);
   });
+  const nt = active(day).filter(b => tmin(b.t) == null).length;
+  if (nt) box.append(E("p", {cls: "meta", style: "color:var(--warn)", text: nt + (nt === 1 ? " prenotazione senza orario valido: conteggiata a pranzo." : " prenotazioni senza orario valido: conteggiate a pranzo.")}));
   const by = {}; active(day).forEach(b => { const h = b.t.slice(0, 2); by[h] = (by[h] || 0) + (Number(b.p) || 0); });
   const hs = Object.keys(by).sort(); if (hs.length){ const w = E("div", {style: "display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px"}); hs.forEach(h => w.append(E("span", {style: "padding:4px 10px;border-radius:99px;border:1px solid var(--line);font-size:14px", text: h + ":00 → " + by[h]}))); box.append(w); }
   const li = E("input", {type: "number", id: "pn_lim", inputmode: "numeric", value: String(lim), style: "width:90px"}); li.value = lim;
@@ -3145,7 +3148,10 @@ function sumView(){
 
 // ---- Eventi: libreria menu + PDF preventivo ----
 let edM = null, delM = "", retDraft = null;
-const backToBk = id => { const dr = retDraft; retDraft = null; edM = null; if (!dr) return false; if (id) dr.mn = id; sub = "g"; render(); $("pn_form").textContent = ""; form(dr); window.scrollTo(0, 0); return true; };
+const backToBk = id => { const dr = retDraft; retDraft = null; edM = null; if (!dr) return false; if (id) dr.mn = id; sub = "g"; render(); $("pn_form").textContent = ""; form(dr);
+  const toForm = () => { const f = $("pn_form"); if (f) window.scrollTo({top: Math.max(0, f.getBoundingClientRect().top + window.pageYOffset - 70), behavior: "auto"}); };
+  if (id && dr.n && Number(dr.p) >= 1){ const go = [...$("pn_form").querySelectorAll("button")].find(x => x.textContent.trim() === "Salva prenotazione"); if (go){ go.click(); const l = $("pn_list"); const toList = () => window.scrollTo({top: Math.max(0, (l ? l.getBoundingClientRect().top + window.pageYOffset : 0) - 70), behavior: "auto"}); toList(); setTimeout(toList, 150); return true; } }
+  toForm(); setTimeout(toForm, 150); return true; };
 const labE = (a, x) => E("label", {cls: "f"}, document.createTextNode(a), x);
 const rids = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 const fdl = d => { if (!d) return ""; const x = parse(d), w = DN[x.getDay()]; return w.charAt(0).toUpperCase() + w.slice(1) + " " + x.getDate() + " " + MN[x.getMonth()] + " " + x.getFullYear(); };
@@ -3343,7 +3349,7 @@ function calView(){
     const nd = new Date(y, mth + 1, 0).getDate();
     for (let k = 1; k <= nd; k++) g.append(calCell(y + "-" + pad(mth + 1) + "-" + pad(k), inf, lim, cur));
     box.append(g);
-    box.append(E("p", {cls: "lg", text: "Numero sotto il giorno = coperti · più scuro = più pieno · rosso = completo (" + lim + ") · ★ evento confermato · ☆ solo preventivo · tratteggiato = chiuso"}));
+    box.append(E("p", {cls: "lg", text: "Numero sotto il giorno = coperti · più scuro = più pieno · rosso = completo (" + lim + ") · azzurro ★ = evento confermato · ☆ = solo preventivo · tratteggiato = chiuso"}));
   }
 }
 function orariView(){
