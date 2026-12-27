@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <script>
 const FB_CFG = {apiKey:"AIzaSyDgR7_yy8vwORgM1aJcDNU9tkyGfvSDsEk",authDomain:"vittoria-haccp.firebaseapp.com",projectId:"vittoria-haccp",storageBucket:"vittoria-haccp.firebasestorage.app",messagingSenderId:"122368607372",appId:"1:122368607372:web:3b4b70f515ee5eae9367a9"};
-const APPV = "versione 20/12 ore 11:50";
+const APPV = "versione 27/12 ore 12:30";
 const AI_FAST = [{m:"gemini-3.5-flash-lite"}, {m:"gemini-3.8-flash"}, {m:"gemini-3.1-flash-lite"}];
 const AI_SMART = [{m:"gemini-3.5-flash-lite"}, {m:"gemini-3.8-flash"}, {m:"gemini-3.6-flash"}];
 async function shrinkImg(blob, max){
@@ -422,7 +422,9 @@ textarea{display:block;width:100%;margin-top:4px;padding:12px;font:inherit;font-
 <label class="f">Lotto<input type="text" id="aLot" autocomplete="off" autocapitalize="characters"></label>
 <p class="meta" id="aLotHint"></p>
 <div id="aLotOpts" class="row" style="flex-wrap:wrap;gap:6px;margin:0 0 8px"></div>
-<label class="f">Ingredienti (separati da virgola, per carne e ricette)<input type="text" id="aIng" autocomplete="off" placeholder="es. macinato di bovino, macinato di suino"></label>
+<label class="f">Cerca un ingrediente tra la merce in arrivo (es. magatello)<input type="search" id="aIngQ" autocomplete="off" placeholder="Scrivi il prodotto: ti trovo il lotto"></label>
+<div id="aIngSug" class="row" style="flex-direction:column;align-items:stretch;gap:6px;margin:0 0 8px"></div>
+<label class="f">Ingredienti scelti (puoi anche scriverli a mano, separati da virgola)<input type="text" id="aIng" autocomplete="off" placeholder="es. magatello, tonno, capperi"></label>
 <div id="aIngList"></div>
 <div class="cq" id="aConf" hidden><span id="aConfLbl">Raggiunta la temperatura prevista dal piano HACCP</span><div class="seg" role="group"><button type="button" data-v="Sì" aria-pressed="true">Sì</button><button type="button" data-v="No" aria-pressed="false">No</button></div></div>
 <label class="f">Firma<input type="text" id="aFirma" autocomplete="off"></label>
@@ -924,6 +926,30 @@ function renderIng(){
   });
 }
 $("aIng").addEventListener("input", renderIng);
+function ingSug(){
+  const box = $("aIngSug"), q = norm($("aIngQ").value).normalize("NFD").replace(/[\u0300-\u036f]/g, ""); box.textContent = "";
+  if (q.length < 2) return;
+  const words = q.split(/\s+/).filter(Boolean), seen = new Set(), out = [];
+  entries.slice().sort((a, b) => b.t - a.t).forEach(e => {
+    const nm = norm(e.prodotto).normalize("NFD").replace(/[\u0300-\u036f]/g, ""); if (!nm || !words.every(w => nm.includes(w))) return;
+    const k = nm + "|" + (e.lotto || ""); if (seen.has(k)) return; seen.add(k); out.push(e);
+  });
+  const add = (name, lotto) => {
+    const cur = $("aIng").value.split(",").map(x => x.trim()).filter(Boolean);
+    if (!cur.some(x => norm(x) === norm(name))) cur.push(name);
+    $("aIng").value = cur.join(", "); if (lotto) ingMan[norm(name)] = lotto; renderIng();
+    $("aIngQ").value = ""; box.textContent = "";
+  };
+  out.slice(0, 6).forEach(e => {
+    const b = document.createElement("button"); b.type = "button"; b.style.cssText = "min-height:48px;text-align:left;width:100%";
+    b.textContent = e.prodotto + (e.lotto ? " · lotto " + e.lotto : " · senza lotto") + " · arrivo " + dmy(ymd(e.t)) + (e.fornitore ? " · " + e.fornitore : "");
+    b.onclick = () => add(e.prodotto, e.lotto || ""); box.append(b);
+  });
+  if (!out.length){ const m = document.createElement("p"); m.className = "meta"; m.textContent = "Nessun prodotto con questo nome in Merce in arrivo."; box.append(m); }
+  const w = document.createElement("button"); w.type = "button"; w.style.cssText = "min-height:44px;width:100%"; w.textContent = "Aggiungi «" + $("aIngQ").value.trim() + "» e scrivo io il lotto"; w.onclick = () => add($("aIngQ").value.trim(), ""); box.append(w);
+}
+$("aIngQ").addEventListener("input", ingSug);
+$("aIngQ").addEventListener("keydown", ev => { if (ev.key === "Enter"){ ev.preventDefault(); const b = $("aIngSug").querySelector("button"); if (b) b.click(); } });
 const ingSave = () => ingRows().map(r => { const v = (document.querySelector("#aIngList") && [...$("aIngList").querySelectorAll("label")].find(l => l.textContent.startsWith("Lotto di " + r.n))); const inp = v && v.querySelector("input"); return {n: r.n, lotto: (inp ? inp.value : r.lotto).trim()}; });
 $("aProd").addEventListener("input", () => { lotAuto = true; autoLot(); });
 $("aLot").addEventListener("input", () => { lotAuto = false; $("aLotHint").textContent = ""; });
@@ -947,7 +973,7 @@ $("fAbb").addEventListener("submit", ev => {
   if (pendingAbb != null && tipo === "Negativo"){ const dn = load(SCK, {}); dn[pendingAbb] = "abbattuto"; save(SCK, dn); pendingAbb = null; renderScad(); }
   if (conf === "No") addNc(data, "Abbattimento " + tipo.toLowerCase() + " non conforme: " + prodotto + (lotto ? " (lotto " + lotto + ")" : ""), "");
   save(AKEY, abb);
-  $("aProd").value = ""; $("aIng").value = ""; ingMan = {}; renderIng(); $("aTemp").value = ""; $("aLot").value = ""; $("aLotHint").textContent = ""; lotAuto = true; $("aData").value = ymd(Date.now()); lateHint();
+  $("aProd").value = ""; $("aIng").value = ""; $("aIngQ").value = ""; $("aIngSug").textContent = ""; ingMan = {}; renderIng(); $("aTemp").value = ""; $("aLot").value = ""; $("aLotHint").textContent = ""; lotAuto = true; $("aData").value = ymd(Date.now()); lateHint();
   abDefReset();
   $("aTempPos").value = ""; posConf = "Sì"; tempAuto = false; $("aConfPos").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.v === "Sì"))); syncPos();
   abConf = "Sì"; $("aConf").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.v === "Sì")));
@@ -1313,9 +1339,16 @@ const REG = {
 ["pos","neg"].forEach(k => { REG[k].rows = ym => load(AKEY, []).filter(e => e.tipo === REG[k].tipo && (ym === "tutto" || e.data.slice(0, 7) === ym)).sort(byT).map(e => [dmy(e.data), (e.data !== ymd(e.t) ? "inserito il " + dmy(ymd(e.t)) + " " + hmE(e.t) : hmE(e.t)), e.prodotto, (e.ing && e.ing.length ? e.ing.map(x => x.n + (x.lotto ? ": " + x.lotto : ": ____")).join("; ") : ""), numE(e.temp), e.tf == null ? "-" : numE(e.tf), e.dur == null ? "-" : String(e.dur), e.lotto || "__________", e.conf || "-", e.firma || ""]); });
 
 REG.pulsala = {titolo:"Scheda di pulizia e sanificazione - Sala, deposito e servizi", file:"pulizia-sala", pul:true,
-  head:["Data","Interventi giornalieri","Pulizia porte, finestre, soffitti (ogni mese)","Firma e orario"], rows: ym => pulRows("sala", ym)};
+  head:["Data",
+    "PULIZIA GIORNALIERA\n(tutti i giorni e/o più volte al giorno)\nPavimenti, pareti, tavoli, sedie, servizi igienici (WC)",
+    "PULIZIA MENSILE\n(ogni mese)\nPorte, finestre, soffitti e pareti (deragnatura)",
+    "Firma e orario"], rows: ym => pulRows("sala", ym)};
 REG.pulcucina = {titolo:"Scheda di pulizia e sanificazione - Cucina", file:"pulizia-cucina", pul:true,
-  head:["Data","Interventi giornalieri","Frigoriferi, congelatori, forno, cappe aspiranti, disincrostazione lavello (ogni settimana)","Pulizia porte, finestre, soffitti (ogni mese)","Firma e orario"], rows: ym => pulRows("cucina", ym)};
+  head:["Data",
+    "PULIZIA GIORNALIERA\n(tutti i giorni e/o più volte al giorno)\nPavimenti, pareti piastrellate, utensili e attrezzature (piano di lavoro, affettatrice, piano cottura), lavello, lavastoviglie (disincrostazione filtri e ugelli)",
+    "PULIZIA SETTIMANALE\n(ogni settimana)\nFrigoriferi, congelatori, forno, cappe aspiranti, lavello (disincrostazione)",
+    "PULIZIA MENSILE\n(ogni mese)\nPorte, finestre, soffitti e pareti (deragnatura)",
+    "Firma e orario"], rows: ym => pulRows("cucina", ym)};
 REG.nc = {titolo:"Scheda delle non conformità", file:"non-conformita",
   head:["Data","Descrizione non conformità","Risoluzione","Data chiusura"],
   rows: ym => load(NKEY, []).filter(e => ym === "tutto" || e.data.slice(0, 7) === ym).sort(byT).map(e => [dmy(e.data), e.desc, e.ris || "", e.chiusura ? dmy(e.chiusura) : "Aperta"])};
@@ -1344,7 +1377,7 @@ function drawReg(doc, k, ym, lab, newPage){
   doc.autoTable({
     startY: 33, head: [r.head],
     body: rows.length ? rows : [[{content: "Nessuna registrazione nel periodo.", colSpan: r.head.length}]],
-    styles: {fontSize: 9, cellPadding: r.pul ? 1.2 : 2}, headStyles: {fillColor: [14, 90, 88]},
+    styles: {fontSize: 9, cellPadding: r.pul ? 1.2 : 2}, headStyles: r.pul ? {fillColor: [14, 90, 88], fontSize: 7.5, valign: "middle"} : {fillColor: [14, 90, 88]}, columnStyles: r.pul ? {0: {cellWidth: 12}} : {},
     didParseCell: d => { if (d.section === "body" && (d.cell.raw === "FUORI LIMITE" || d.cell.raw === "NON RILEVATA" || d.cell.raw === "NC" || d.cell.raw === "No")){ d.cell.styles.textColor = [180, 84, 10]; d.cell.styles.fontStyle = "bold"; } }
   });
   if (r.pul){ let y = doc.lastAutoTable.finalY + 8; if (y > doc.internal.pageSize.getHeight() - 12){ doc.addPage(); y = 20; } doc.setFontSize(9); doc.text("Prodotti utilizzati: detergente neutro o alcalino, disinfettante a base di cloro/alcol.", 14, y); }
