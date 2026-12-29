@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <script>
 const FB_CFG = {apiKey:"AIzaSyDgR7_yy8vwORgM1aJcDNU9tkyGfvSDsEk",authDomain:"vittoria-haccp.firebaseapp.com",projectId:"vittoria-haccp",storageBucket:"vittoria-haccp.firebasestorage.app",messagingSenderId:"122368607372",appId:"1:122368607372:web:3b4b70f515ee5eae9367a9"};
-const APPV = "versione 27/12 ore 12:30";
+const APPV = "versione 29/12 ore 19:00";
 const AI_FAST = [{m:"gemini-3.5-flash-lite"}, {m:"gemini-3.8-flash"}, {m:"gemini-3.1-flash-lite"}];
 const AI_SMART = [{m:"gemini-3.5-flash-lite"}, {m:"gemini-3.8-flash"}, {m:"gemini-3.6-flash"}];
 async function shrinkImg(blob, max){
@@ -3101,7 +3101,7 @@ function list(){
     if (b.ev && !ann){
       if (isPrev(b)){ const cf = E("button", {type: "button", cls: "p", text: "Conferma evento", style: "min-height:44px"}); cf.onclick = () => { b.es = "conf"; upsert(K, b); render(); }; row.append(cf); }
       const m = menusEv().find(x => x.id === b.mn);
-      if (m){ const pb = E("button", {type: "button", text: "PDF preventivo", style: "min-height:44px"}); pb.onclick = () => pdfEv(m, {n: b.n, d: b.d, p: b.p}); row.append(pb); }
+      if (m){ const vm = E("button", {type: "button", cls: "p", text: "Vedi menu", style: "min-height:44px"}); vm.onclick = () => vediEv(m, {n: b.n, d: b.d, p: b.p}); row.append(vm); const pb = E("button", {type: "button", text: "PDF preventivo", style: "min-height:44px"}); pb.onclick = () => pdfEv(m, {n: b.n, d: b.d, p: b.p}); row.append(pb); }
     }
     row.append(ed, del); c.append(row); box.append(c);
   });
@@ -3292,7 +3292,7 @@ function evView(){
     c.append(vb, det);
     const row = E("div", {cls: "row", style: "flex-wrap:wrap;margin-top:6px"});
     const mk = (t, fn, cl) => { const x = E("button", {type: "button", text: t, cls: cl || "", style: "min-height:44px"}); x.onclick = fn; return x; };
-    row.append(mk("PDF", () => pdfEv(m, {}), "p"), mk("Modifica", () => { edM = JSON.parse(JSON.stringify(m)); evView(); window.scrollTo(0, 0); }),
+    row.append(mk("Vedi menu", () => vediEv(m, {}), "p"), mk("PDF", () => pdfEv(m, {})), mk("Modifica", () => { edM = JSON.parse(JSON.stringify(m)); evView(); window.scrollTo(0, 0); }),
       mk("Copia", () => { const n = JSON.parse(JSON.stringify(m)); n.id = rids(); n.n = m.n + " (copia)"; upsert(KE, n); evView(); }),
       mk(delM === m.id ? "Tocca ancora" : "Elimina", () => { if (delM === m.id){ upsert(KE, {id: m.id, x: 1}); delM = ""; } else { delM = m.id; setTimeout(() => { if (delM === m.id){ delM = ""; if (sub === "e" && !edM) evView(); } }, 4000); } evView(); }));
     c.append(row); box.append(c);
@@ -3350,6 +3350,38 @@ function evEditor(box){
   const pd = E("button", {type: "button", text: "Salva e crea PDF", style: "width:100%;margin-top:8px;min-height:48px"}); pd.onclick = () => { const it = save(); if (it){ const pe = retDraft && retDraft.p; if (!backToBk(it.id)){ edM = null; evView(); } pdfEv(it, pe ? {p: pe} : {}); } };
   const cx = E("button", {type: "button", text: "Annulla", style: "width:100%;margin-top:8px;min-height:48px"}); cx.onclick = () => { if (!backToBk(null)){ edM = null; evView(); } };
   f.append(err, sv, pd, cx); box.append(f);
+}
+function vediEv(m, o){
+  const old = document.getElementById("vediEv"); if (old) old.remove();
+  const INK = "#3B342A", ACC = "#6B5E4A", MUTE = "#7A6F5D";
+  const dt = (o && o.d) || m.d, pe = (o && o.p) || m.p, meta = [];
+  if (!(o && o.n) && m.c) meta.push("Per " + m.c);
+  if (dt){ const w = parse(dt); meta.push(DN[w.getDay()] + " " + w.getDate() + " " + MN[w.getMonth()] + " " + w.getFullYear()); }
+  if (pe) meta.push(pe + (Number(pe) === 1 ? " persona" : " persone"));
+  const ov = E("div", {id: "vediEv", style: "position:fixed;inset:0;z-index:95;background:#F4EDE0;color:" + INK + ";overflow:auto;-webkit-overflow-scrolling:touch"});
+  const close = () => { ov.remove(); document.body.style.overflow = ""; };
+  const bar = E("div", {style: "position:sticky;top:0;background:#3B342A;padding:8px;display:flex;gap:8px;z-index:2"});
+  const cb = E("button", {type: "button", text: "Chiudi", style: "flex:1;min-height:48px"}); cb.onclick = close;
+  const pb = E("button", {type: "button", text: "Scarica PDF", style: "flex:1;min-height:48px"}); pb.onclick = () => pdfEv(m, o);
+  bar.append(cb, pb);
+  const c = E("div", {style: "max-width:560px;margin:0 auto;padding:22px 20px 60px;text-align:center;line-height:1.45"});
+  c.append(E("div", {text: "MENU", style: "font-weight:700;color:" + ACC + ";letter-spacing:.12em;font-size:14px"}));
+  c.append(E("div", {text: (o && o.n) || m.n, style: "font-weight:700;font-size:26px;margin:4px 0 6px"}));
+  if (meta.length) c.append(E("div", {text: meta.join("  ·  "), style: "color:" + MUTE + ";font-size:16px"}));
+  c.append(E("hr", {style: "border:0;border-top:1px solid " + ACC + ";width:40%;margin:16px auto"}));
+  (m.portate || []).forEach(po => {
+    if (po.t && po.t.trim()) c.append(E("div", {text: po.t.trim().toUpperCase(), style: "font-weight:700;color:" + ACC + ";letter-spacing:.06em;font-size:15px;margin-top:18px"}));
+    String(po.r || "").split("\n").map(z => z.trim()).filter(Boolean).forEach(z => c.append(E("div", {text: z, style: "font-size:19px;margin-top:5px"})));
+  });
+  if (m.note && m.note.trim()) c.append(E("div", {text: m.note.trim(), style: "font-style:italic;color:" + MUTE + ";font-size:15px;margin-top:20px"}));
+  const q = ppOf(m, pe);
+  if (q > 0){
+    c.append(E("hr", {style: "border:0;border-top:1px solid " + ACC + ";width:40%;margin:20px auto 12px"}));
+    c.append(E("div", {text: "Prezzo a persona", style: "color:" + MUTE + ";font-size:14px"}));
+    c.append(E("div", {text: eur(q), style: "font-weight:700;font-size:26px"}));
+    if (Number(pe) > 0) c.append(E("div", {text: "Totale per " + pe + (Number(pe) === 1 ? " persona: " : " persone: ") + eur(Math.round(q * Number(pe) * 100) / 100), style: "color:" + MUTE + ";font-size:16px;margin-top:4px"}));
+  }
+  ov.append(bar, c); document.body.append(ov); document.body.style.overflow = "hidden"; ov.scrollTop = 0;
 }
 async function pdfEv(m, o){
   if (!window.jspdf){ toast("Non riesco a caricare il generatore di PDF. Controlla la connessione e riprova."); return; }
